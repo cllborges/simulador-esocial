@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>eSocial - Simulador Educacional</title>
+    
+    <!-- React e ReactDOM via CDN -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- Babel para traduzir o JSX no navegador -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- Tailwind CSS para o visual -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Estilos extras para animações -->
+    <style>
+        .cursor-wait { cursor: wait; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .animate-spin { animation: spin 1s linear infinite; }
+    </style>
+</head>
+<body class="bg-[#f8f8f8]">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- Ícones SVG (Inline para não depender de bibliotecas externas) ---
+        const Icon = ({ path, size = 20, className = "" }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                {path}
+            </svg>
+        );
+
+        const Menu = (p) => <Icon {...p} path={<><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></>} />;
+        const User = (p) => <Icon {...p} path={<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></>} />;
+        const FileText = (p) => <Icon {...p} path={<><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></>} />;
+        const CheckCircle = (p) => <Icon {...p} path={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></>} />;
+        const AlertTriangle = (p) => <Icon {...p} path={<><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></>} />;
+        const LogOut = (p) => <Icon {...p} path={<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></>} />;
+        const ChevronRight = (p) => <Icon {...p} path={<polyline points="9 18 15 12 9 6"></polyline>} />;
+        const Briefcase = (p) => <Icon {...p} path={<><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></>} />;
+        const DollarSign = (p) => <Icon {...p} path={<><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></>} />;
+        const Activity = (p) => <Icon {...p} path={<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>} />;
+        const Users = (p) => <Icon {...p} path={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></>} />;
+
+
+        // --- Componentes da Aplicação ---
+
+        const Navbar = ({ currentScreen, setCurrentScreen }) => (
+            <div className="w-full">
+                {/* Barra Brasil */}
+                <div className="bg-[#f0f0f0] text-[#1351b4] px-4 py-1 text-xs font-bold flex justify-between items-center border-b border-gray-200">
+                    <span>BRASIL</span>
+                    <div className="flex gap-4 text-gray-600 font-normal hidden sm:flex">
+                        <span>Acesso à informação</span>
+                        <span>Participe</span>
+                        <span>Legislação</span>
+                        <span>Canais</span>
+                    </div>
+                </div>
+                {/* Barra Gov.br Azul */}
+                <div className="bg-[#1351b4] text-white px-4 py-3 flex justify-between items-center shadow-md">
+                    <div className="flex items-center gap-3">
+                        <div className="font-bold text-2xl tracking-tighter italic">gov.br</div>
+                        <div className="h-6 w-px bg-white/30 mx-2"></div>
+                        <div className="font-semibold text-lg hidden sm:block">eSocial</div>
+                        <span className="text-xs bg-white/20 px-2 py-0.5 rounded ml-2">Ambiente de Produção Restrita</span>
+                    </div>
+                    <div className="flex items-center gap-4 text-sm">
+                        <div className="flex items-center gap-2">
+                            <div className="bg-white/20 p-1.5 rounded-full hidden sm:block">
+                                <User size={16} />
+                            </div>
+                            <span className="hidden sm:block">EMPRESA MODELO LTDA</span>
+                        </div>
+                        <button className="flex items-center gap-1 hover:bg-white/10 px-2 py-1 rounded transition">
+                            <LogOut size={16} />
+                            <span>Sair</span>
+                        </button>
+                    </div>
+                </div>
+                {/* Menu Cinza */}
+                <div className="bg-[#e6e6e6] text-[#333] px-6 py-2 text-sm font-medium flex gap-6 border-b border-gray-300 shadow-sm overflow-x-auto whitespace-nowrap">
+                    <button onClick={() => setCurrentScreen('dashboard')} className="hover:text-[#1351b4] flex items-center gap-1">
+                        <Menu size={16} /> Início
+                    </button>
+                    <button className="hover:text-[#1351b4]">Empregador/Contribuinte</button>
+                    <button onClick={() => setCurrentScreen('admission')} className={`hover:text-[#1351b4] ${currentScreen === 'admission' ? 'text-[#1351b4] border-b-2 border-[#1351b4]' : ''}`}>
+                        Trabalhador
+                    </button>
+                    <button className="hover:text-[#1351b4]">Folha de Pagamentos</button>
+                    <button className="hover:text-[#1351b4]">SST</button>
+                    <button className="hover:text-[#1351b4]">Ajuda</button>
+                </div>
+            </div>
+        );
+
+        const Dashboard = ({ setCurrentScreen }) => (
+            <div className="p-4 md:p-8 max-w-6xl mx-auto">
+                <h1 className="text-2xl font-bold text-[#333] mb-2">Painel do Empregador</h1>
+                <p className="text-gray-600 mb-8">Bem-vindo ao Sistema de Escrituração Digital das Obrigações Fiscais, Previdenciárias e Trabalhistas.</p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {/* Card Admissão */}
+                    <div 
+                        onClick={() => setCurrentScreen('admission')}
+                        className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 hover:shadow-md hover:border-[#1351b4] cursor-pointer transition group"
+                    >
+                        <div className="flex items-start justify-between mb-4">
+                            <div className="bg-blue-100 p-3 rounded-full text-[#1351b4] group-hover:bg-[#1351b4] group-hover:text-white transition">
+                                <Users size={24} />
+                            </div>
+                            <ChevronRight className="text-gray-400 group-hover:text-[#1351b4]" />
+                        </div>
+                        <h3 className="font-bold text-lg text-[#1351b4] mb-1">Gestão de Trabalhadores</h3>
+                        <p className="text-sm text-gray-500">Admissão, Alteração Cadastral e Desligamento.</p>
+                    </div>
+
+                    {/* Card Folha */}
+                    <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 opacity-60 cursor-not-allowed">
+                        <div className="flex items-start justify-between mb-4">
+                            <div className="bg-green-100 p-3 rounded-full text-green-700">
+                                <DollarSign size={24} />
+                            </div>
+                        </div>
+                        <h3 className="font-bold text-lg text-[#333] mb-1">Folha de Pagamentos</h3>
+                        <p className="text-sm text-gray-500">Gestão de remuneração e fechamento mensal.</p>
+                    </div>
+
+                    {/* Card SST */}
+                    <div className="bg-white p-6 rounded-lg shadow-sm border border-gray-200 opacity-60 cursor-not-allowed">
+                        <div className="flex items-start justify-between mb-4">
+                            <div className="bg-orange-100 p-3 rounded-full text-orange-700">
+                                <Activity size={24} />
+                            </div>
+                        </div>
+                        <h3 className="font-bold text-lg text-[#333] mb-1">Saúde e Segurança</h3>
+                        <p className="text-sm text-gray-500">Comunicação de Acidente de Trabalho (CAT) e S-2220.</p>
+                    </div>
+                </div>
+
+                <div className="mt-8 bg-blue-50 border-l-4 border-[#1351b4] p-4 rounded">
+                    <div className="flex gap-3">
+                        <AlertTriangle className="text-[#1351b4]" />
+                        <div>
+                            <h4 className="font-bold text-[#1351b4] text-sm">Avisos Importantes</h4>
+                            <p className="text-sm text-gray-700 mt-1">O prazo para envio da Folha de Pagamento (S-1200) encerra-se no dia 15. Evite multas.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+
+        const AdmissionForm = ({ formData, handleInputChange, handleSubmit, errors, loading, setCurrentScreen }) => (
+            <div className="p-4 md:p-6 max-w-5xl mx-auto">
+                <div className="text-sm text-gray-500 mb-6 flex items-center gap-2">
+                    <span>Início</span> <ChevronRight size={14} />
+                    <span>Trabalhador</span> <ChevronRight size={14} />
+                    <span className="font-bold text-[#1351b4]">Admissão</span>
+                </div>
+
+                <div className="bg-white border border-gray-300 rounded shadow-sm">
+                    <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 flex justify-between items-center flex-wrap gap-2">
+                        <h2 className="text-xl font-bold text-[#333] flex items-center gap-2">
+                            <FileText size={20} className="text-[#1351b4]" />
+                            Cadastrar Admissão - S-2200
+                        </h2>
+                        <span className="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded border border-yellow-200 font-bold">EM EDIÇÃO</span>
+                    </div>
+
+                    <form onSubmit={handleSubmit} className="p-6">
+                        {errors.general && (
+                        <div className="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded flex items-center gap-3 animate-pulse">
+                            <AlertTriangle size={24} />
+                            <div>
+                                <p className="font-bold">Erro de Validação - Evento Rejeitado</p>
+                                <p className="text-sm">{errors.general}</p>
+                            </div>
+                        </div>
+                        )}
+
+                        <div className="space-y-8">
+                            <fieldset>
+                                <legend className="text-[#1351b4] font-bold text-sm uppercase border-b border-gray-200 w-full pb-1 mb-4">Dados de Identificação</legend>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">CPF <span className="text-red-500">*</span></label>
+                                        <input 
+                                            type="text" name="cpf" 
+                                            value={formData.cpf} onChange={handleInputChange} 
+                                            className={`w-full border ${errors.cpf ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded p-2 focus:ring-2 focus:ring-[#1351b4] focus:outline-none`}
+                                            placeholder="000.000.000-00"
+                                        />
+                                        {errors.cpf && <p className="text-red-600 text-xs mt-1">{errors.cpf}</p>}
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">NIS (PIS/PASEP/NIT) <span className="text-red-500">*</span></label>
+                                        <input 
+                                            type="text" name="nis" 
+                                            value={formData.nis} onChange={handleInputChange} 
+                                            className={`w-full border ${errors.nis ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded p-2 focus:ring-2 focus:ring-[#1351b4] focus:outline-none`}
+                                            placeholder="000.00000.00-0"
+                                        />
+                                        {errors.nis && <p className="text-red-600 text-xs mt-1">{errors.nis}</p>}
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Nome Completo <span className="text-red-500">*</span></label>
+                                        <input 
+                                            type="text" name="nome" 
+                                            value={formData.nome} onChange={handleInputChange} 
+                                            className={`w-full border ${errors.nome ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded p-2 focus:ring-2 focus:ring-[#1351b4] focus:outline-none`}
+                                            placeholder="Nome igual ao da Receita Federal"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Data de Nascimento <span className="text-red-500">*</span></label>
+                                        <input 
+                                            type="date" name="dataNascimento" 
+                                            value={formData.dataNascimento} onChange={handleInputChange} 
+                                            className={`w-full border ${errors.dataNascimento ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded p-2 focus:ring-2 focus:ring-[#1351b4] focus:outline-none`}
+                                        />
+                                    </div>
+                                </div>
+                            </fieldset>
+
+                            <fieldset>
+                                <legend className="text-[#1351b4] font-bold text-sm uppercase border-b border-gray-200 w-full pb-1 mb-4">Filiação</legend>
+                                <div className="grid grid-cols-1 gap-6">
+                                    <div>
+                                        <div className="flex justify-between items-center mb-1">
+                                            <label className="block text-sm font-semibold text-gray-700">Nome da Mãe <span className="text-red-500">*</span></label>
+                                            <span className="text-xs text-blue-600 bg-blue-50 px-2 py-0.5 rounded">Validação Cruzada RFB</span>
+                                        </div>
+                                        <input 
+                                            type="text" name="nomeMae" 
+                                            value={formData.nomeMae} onChange={handleInputChange} 
+                                            className={`w-full border ${errors.nomeMae ? 'border-red-500 bg-red-50' : 'border-gray-300'} rounded p-2 focus:ring-2 focus:ring-[#1351b4] focus:outline-none`}
+                                            placeholder="Nome completo da mãe"
+                                        />
+                                        <p className="text-gray-400 text-xs mt-1">O nome deve ser idêntico ao constante no Cadastro Nacional de Informações Sociais (CNIS).</p>
+                                        {errors.nomeMae && <p className="text-red-700 font-bold text-xs mt-1 bg-red-100 p-1 inline-block rounded">{errors.nomeMae}</p>}
+                                    </div>
+                                </div>
+                            </fieldset>
+
+                            <fieldset>
+                                <legend className="text-[#1351b4] font-bold text-sm uppercase border-b border-gray-200 w-full pb-1 mb-4">Dados Contratuais</legend>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Data de Admissão <span className="text-red-500">*</span></label>
+                                        <input 
+                                            type="date" name="admissao" 
+                                            value={formData.admissao} onChange={handleInputChange} 
+                                            className="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-[#1351b4] focus:outline-none"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Salário Base (R$) <span className="text-red-500">*</span></label>
+                                        <input 
+                                            type="number" name="salario" 
+                                            value={formData.salario} onChange={handleInputChange} 
+                                            className="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-[#1351b4] focus:outline-none"
+                                            placeholder="0,00"
+                                        />
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <label className="block text-sm font-semibold text-gray-700 mb-1">Cargo / CBO</label>
+                                        <select className="w-full border border-gray-300 rounded p-2 bg-white focus:ring-2 focus:ring-[#1351b4] focus:outline-none">
+                                            <option>Selecione um CBO...</option>
+                                            <option>4110-10 - Assistente Administrativo</option>
+                                            <option>4110-05 - Auxiliar de Escritório</option>
+                                            <option>2124-05 - Analista de Desenvolvimento de Sistemas</option>
+                                            <option>3514-05 - Técnico em Administração</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </fieldset>
+                        </div>
+
+                        <div className="mt-8 flex justify-end gap-4 border-t border-gray-200 pt-6">
+                            <button 
+                                type="button" 
+                                onClick={() => setCurrentScreen('dashboard')}
+                                className="px-6 py-2 border border-gray-300 text-gray-700 rounded hover:bg-gray-50 font-medium"
+                            >
+                                Cancelar
+                            </button>
+                            <button 
+                                type="submit" 
+                                disabled={loading}
+                                className={`px-8 py-2 bg-[#1351b4] text-white rounded hover:bg-[#0c3d8e] font-bold shadow flex items-center gap-2 ${loading ? 'opacity-70 cursor-wait' : ''}`}
+                            >
+                                {loading ? (
+                                    <>Processando <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full ml-2"></span></>
+                                ) : (
+                                    'Assinar e Transmitir'
+                                )}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        );
+
+        const SuccessScreen = ({ protocol, formData, onReset }) => (
+            <div className="p-8 max-w-3xl mx-auto text-center">
+                <div className="bg-green-50 border border-green-200 rounded-lg p-10 shadow-sm">
+                    <div className="flex justify-center mb-6">
+                        <CheckCircle size={80} className="text-green-600" />
+                    </div>
+                    <h2 className="text-3xl font-bold text-green-800 mb-2">Evento Transmitido com Sucesso!</h2>
+                    <p className="text-gray-600 mb-8 text-lg">O evento S-2200 (Admissão de Trabalhador) foi recepcionado pelo ambiente nacional do eSocial.</p>
+                    
+                    <div className="bg-white border border-gray-300 p-6 rounded text-left max-w-lg mx-auto shadow-inner mb-8">
+                        <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wide mb-4 border-b pb-2">Recibo de Entrega</h3>
+                        <div className="space-y-3 text-sm">
+                            <div className="flex justify-between">
+                                <span className="text-gray-600">Protocolo de Envio:</span>
+                                <span className="font-mono font-bold text-[#333]">{protocol}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-gray-600">CPF do Trabalhador:</span>
+                                <span className="font-mono text-[#333]">{formData.cpf}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-gray-600">Nome:</span>
+                                <span className="font-bold text-[#333] uppercase">{formData.nome}</span>
+                            </div>
+                            <div className="flex justify-between">
+                                <span className="text-gray-600">Status:</span>
+                                <span className="text-green-600 font-bold flex items-center gap-1"><CheckCircle size={12}/> PROCESSADO</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex justify-center gap-4 flex-wrap">
+                        <button 
+                            onClick={onReset}
+                            className="px-6 py-2 border border-gray-300 text-gray-700 rounded hover:bg-white font-medium bg-white"
+                        >
+                            Voltar ao Início
+                        </button>
+                        <button onClick={onReset} className="px-6 py-2 bg-[#1351b4] text-white rounded hover:bg-[#0c3d8e] font-medium flex items-center gap-2">
+                            <Briefcase size={16} /> Nova Admissão
+                        </button>
+                    </div>
+                </div>
+                <p className="mt-8 text-xs text-gray-400">Ambiente Simulado de Prática Educacional - SENAI 2026</p>
+            </div>
+        );
+
+        const App = () => {
+            const [currentScreen, setCurrentScreen] = useState('dashboard');
+            const [loading, setLoading] = useState(false);
+            const [errors, setErrors] = useState({});
+            const [protocol, setProtocol] = useState('');
+
+            const [formData, setFormData] = useState({
+                cpf: '',
+                nis: '',
+                nome: '',
+                dataNascimento: '',
+                nomeMae: '',
+                admissao: '',
+                cargo: '',
+                cbo: '',
+                salario: ''
+            });
+
+            const handleInputChange = (e) => {
+                const { name, value } = e.target;
+                setFormData({ ...formData, [name]: value });
+                if (errors[name]) {
+                    setErrors({ ...errors, [name]: null });
+                }
+            };
+
+            const validateForm = () => {
+                const newErrors = {};
+                if (!formData.cpf || formData.cpf.length < 11) newErrors.cpf = "CPF inválido. O campo deve conter 11 dígitos.";
+                if (!formData.nis || formData.nis.length < 11) newErrors.nis = "NIS/PIS inválido. Verifique a numeração.";
+                if (!formData.nome) newErrors.nome = "O nome do trabalhador é obrigatório.";
+                if (!formData.dataNascimento) newErrors.dataNascimento = "Data de nascimento obrigatória.";
+                
+                if (!formData.nomeMae) {
+                    newErrors.nomeMae = "ERRO 174 - O preenchimento do Nome da Mãe é obrigatório para validação cadastral junto à Receita Federal.";
+                    newErrors.general = "Ação Bloqueada: Divergência Cadastral detectada.";
+                }
+
+                if (!formData.admissao) newErrors.admissao = "Data de admissão obrigatória.";
+                if (!formData.salario) newErrors.salario = "Informe a remuneração base.";
+
+                setErrors(newErrors);
+                return Object.keys(newErrors).length === 0;
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (validateForm()) {
+                    setLoading(true);
+                    setTimeout(() => {
+                        setLoading(false);
+                        const randomProtocol = `1.2.2026.${Math.floor(Math.random() * 999999999)}`;
+                        setProtocol(randomProtocol);
+                        setCurrentScreen('success');
+                    }, 2500);
+                }
+            };
+
+            const handleReset = () => {
+                setFormData({ cpf: '', nis: '', nome: '', dataNascimento: '', nomeMae: '', admissao: '', cargo: '', cbo: '', salario: '' });
+                setProtocol('');
+                setCurrentScreen('dashboard');
+            };
+
+            return (
+                <div className="min-h-screen bg-[#f8f8f8] font-sans pb-10">
+                    <Navbar currentScreen={currentScreen} setCurrentScreen={setCurrentScreen} />
+                    
+                    {currentScreen === 'dashboard' && (
+                        <Dashboard setCurrentScreen={setCurrentScreen} />
+                    )}
+                    
+                    {currentScreen === 'admission' && (
+                        <AdmissionForm 
+                            formData={formData} 
+                            handleInputChange={handleInputChange} 
+                            handleSubmit={handleSubmit} 
+                            errors={errors} 
+                            loading={loading} 
+                            setCurrentScreen={setCurrentScreen} 
+                        />
+                    )}
+                    
+                    {currentScreen === 'success' && (
+                        <SuccessScreen 
+                            protocol={protocol} 
+                            formData={formData} 
+                            onReset={handleReset} 
+                        />
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
